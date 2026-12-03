@@ -91,18 +91,18 @@ numpy 2.2.6, pillow 12.0.0 e matplotlib 3.10.9.
 | Recurso | Uso | Como obter |
 |---|---|---|
 | pySTC (D. Lerch), commit `9bad216` | inserção real (STC) | baixado e compilado por `reproducao/compilar_stc.py` |
-| Pesos do gerador híbrido (`gerador_hibrido_boss.pt`, `gerador_hibrido_div2k.pt`, 1,8 MB cada) | teste mínimo, R2 | Zenodo, DOI `10.5281/zenodo.XXXXXXX`; salve em `reproducao/pesos/` |
+| Pesos do gerador híbrido (`gerador_hibrido_boss.pt`, `gerador_hibrido_div2k.pt`, 1,8 MB cada) | teste mínimo, R2 | Zenodo, DOI [10.5281/zenodo.24798521](https://doi.org/10.5281/zenodo.24798521); salve em `reproducao/pesos/` |
 | BOSSBase 1.01 (10.000 imagens 512×512, cinza) | R2, R3, R4 | <https://dde.binghamton.edu/download/> (arquivo `BOSSbase_1.01.zip`) |
 | DIV2K, treino em alta resolução (800 fotos) | R4 (DIV2K) | <https://data.vision.ee.ethz.ch/cvl/DIV2K/> (`DIV2K_train_HR.zip`) |
 
 Os conjuntos de dados não são redistribuídos aqui. O teste mínimo e a R1 não precisam deles.
 
-Baixar os pesos (depois de publicado o registro no Zenodo):
+Baixar os pesos:
 
 ```bash
 mkdir -p reproducao/pesos
-wget -P reproducao/pesos https://zenodo.org/records/XXXXXXX/files/gerador_hibrido_boss.pt
-wget -P reproducao/pesos https://zenodo.org/records/XXXXXXX/files/gerador_hibrido_div2k.pt
+wget -P reproducao/pesos https://zenodo.org/records/24798521/files/gerador_hibrido_boss.pt
+wget -P reproducao/pesos https://zenodo.org/records/24798521/files/gerador_hibrido_div2k.pt
 sha256sum -c reproducao/pesos.sha256
 ```
 
