@@ -1,3 +1,9 @@
+"""Fases 0/1: ocultação profunda com codificador e decodificador densos, sem adversário.
+
+Define o conjunto de imagens, o codificador (cobertura + mensagem -> stego = cobertura + resíduo),
+o decodificador (stego -> logits dos bits), a SSIM e o laço de treino com perdas de imagem e de
+mensagem. É a base importada pelas fases seguintes (CONFIG, DatasetImagens, bloco_conv, ssim).
+"""
 import os
 import glob
 import math
@@ -60,6 +66,9 @@ EXTENSOES_IMG = (".png", ".jpg", ".jpeg", ".bmp", ".pgm", ".ppm", ".tif", ".tiff
 
 
 class DatasetImagens(Dataset):
+    """Imagens de uma lista de caminhos, em cinza (canais=1) ou RGB, como tensores em [0, 1].
+
+    No treino aplica redimensionamento, recorte aleatório e espelhamento; na avaliação, recorte central."""
     def __init__(self, caminhos, canais, tamanho_img, treino=True):
         self.caminhos = caminhos
         self.canais = canais
@@ -101,6 +110,7 @@ class DatasetSintetico(Dataset):
 
 
 def montar_loaders(cfg):
+    """Divide as imagens de cfg['pasta_dados'] em treino e validação e devolve os dois DataLoaders."""
     if cfg["pasta_dados"]:
         caminhos = []
         for ext in EXTENSOES_IMG:
@@ -131,6 +141,7 @@ def montar_loaders(cfg):
 
 
 def bloco_conv(canais_entrada, canais_saida):
+    """Convolução 3x3 + BatchNorm + LeakyReLU, sem reduzir a resolução."""
     return nn.Sequential(
         nn.Conv2d(canais_entrada, canais_saida, 3, padding=1),
         nn.BatchNorm2d(canais_saida),
@@ -139,6 +150,7 @@ def bloco_conv(canais_entrada, canais_saida):
 
 
 class Codificador(nn.Module):
+    """Codificador denso: recebe cobertura e mensagem espalhada e devolve a stego (cobertura + resíduo)."""
 
     def __init__(self, canais, profundidade_dados, largura=32):
         super().__init__()
@@ -157,6 +169,7 @@ class Codificador(nn.Module):
 
 
 class Decodificador(nn.Module):
+    """Decodificador denso: recebe a stego e devolve um logit por bit da mensagem."""
     
 
     def __init__(self, canais, profundidade_dados, largura=32):
@@ -178,18 +191,21 @@ def _tamanho_msg(cfg):
 
 
 def mensagem_aleatoria(tamanho_lote, cfg):
+    """Bits aleatórios no formato (lote, profundidade, tamanho_msg, tamanho_msg)."""
     tm = _tamanho_msg(cfg)
     return torch.randint(0, 2, (tamanho_lote, cfg["profundidade_dados"], tm, tm),
                          dtype=torch.float32, device=cfg["dispositivo"])
 
 
 def espalhar_mensagem(mensagem, cfg):
+    """Repete cada bit sobre um bloco de pixels até o tamanho da imagem (vizinho mais próximo)."""
     if _tamanho_msg(cfg) == cfg["tamanho_img"]:
         return mensagem
     return F.interpolate(mensagem, size=cfg["tamanho_img"], mode="nearest")
 
 
 def agregar_logits(logits, cfg):
+    """Média dos logits de cada bloco: um logit por bit da mensagem."""
     if _tamanho_msg(cfg) == cfg["tamanho_img"]:
         return logits
     return F.adaptive_avg_pool2d(logits, _tamanho_msg(cfg))
@@ -197,6 +213,7 @@ def agregar_logits(logits, cfg):
 
 @torch.no_grad()
 def acuracia_bits(logits, mensagem):
+    """Fração de bits recuperados corretamente."""
     predito = (torch.sigmoid(logits) > 0.5).float()
     return (predito == mensagem).float().mean().item()
 
@@ -211,6 +228,7 @@ def _janela_gaussiana(tamanho, sigma, canais, dispositivo):
 
 @torch.no_grad()
 def ssim(a, b, canais, tamanho_janela=11, sigma=1.5):
+    """SSIM com janela gaussiana 11x11 (sigma 1,5), média sobre o lote."""
 
     janela = _janela_gaussiana(tamanho_janela, sigma, canais, a.device)
     pad = tamanho_janela // 2
@@ -225,6 +243,7 @@ def ssim(a, b, canais, tamanho_janela=11, sigma=1.5):
     return s.mean().item()
 
 def treinar():
+    """Treina codificador e decodificador com a configuração global CONFIG."""
     cfg = CONFIG
     torch.manual_seed(cfg["semente"]); random.seed(cfg["semente"])
     os.makedirs(cfg["pasta_saida"], exist_ok=True)
@@ -319,6 +338,7 @@ def treinar():
 
 @torch.no_grad()
 def avaliar(codificador, decodificador, loader, cfg):
+    """Acurácia de bits, PSNR, SSIM e L-infinito no conjunto de validação."""
     codificador.eval(); decodificador.eval()
     acc, mse, ss, linf, n = 0.0, 0.0, 0.0, 0.0, 0
     for portadora in loader:

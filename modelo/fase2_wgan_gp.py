@@ -1,3 +1,8 @@
+"""Fase 2: crítico WGAN-GP (Arjovsky et al. 2017; Gulrajani et al. 2017) sobre a Fase 0.
+
+O crítico estima a distância de Wasserstein entre coberturas e estegos; a penalidade de gradiente
+impõe a restrição de Lipschitz. O gerador recebe o termo adversarial com peso pequeno.
+"""
 import os
 import math
 import random
@@ -35,6 +40,7 @@ COLAB_GPU.update({
 
 
 class Critico(nn.Module):
+    """Crítico WGAN-GP: quatro convoluções 4x4 com passo 2 e InstanceNorm, saída escalar sem sigmoide."""
 
     def __init__(self, canais, largura=64):
         super().__init__()
@@ -62,6 +68,7 @@ class Critico(nn.Module):
 
 
 def penalidade_gradiente(critico, reais, falsas, dispositivo):
+    """Penalidade de gradiente da WGAN-GP: E[(||grad C(x_interp)||_2 - 1)^2]."""
 
     b = reais.size(0)
     eps = torch.rand(b, 1, 1, 1, device=dispositivo)
@@ -77,6 +84,7 @@ def penalidade_gradiente(critico, reais, falsas, dispositivo):
 
 
 def auc_binaria(scores, rotulos):
+    """AUC de pontuações contra rótulos binários (0 = cobertura, 1 = stego)."""
     scores = scores.detach().float().flatten()
     rotulos = rotulos.detach().float().flatten()
     n_pos = int(rotulos.sum().item())
@@ -107,6 +115,7 @@ def avaliar_critico(codificador, critico, loader, cfg):
 
 
 def treinar():
+    """Treina a Fase 2 (gerador da Fase 0 + crítico WGAN-GP) com a configuração global CONFIG."""
     cfg = CONFIG
     torch.manual_seed(cfg["semente"]); random.seed(cfg["semente"])
     os.makedirs(cfg["pasta_saida"], exist_ok=True)

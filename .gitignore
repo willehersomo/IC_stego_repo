@@ -16,6 +16,9 @@ venv/
 .idea/
 
 ROADMAP.md
-ferramentas/
 
 artigo/
+
+reproducao/_stc/
+reproducao/saida/
+reproducao/figuras/saida/

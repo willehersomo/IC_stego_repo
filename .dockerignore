@@ -1,0 +1,8 @@
+datasets
+artigo
+reproducao/_stc
+reproducao/saida
+reproducao/figuras/saida
+reproducao/pesos/*.pt
+**/__pycache__
+.git

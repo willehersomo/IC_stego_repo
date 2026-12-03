@@ -1,3 +1,8 @@
+"""Fase 2.5: troca o gerador denso por blocos residuais (adaptação do STEGS2GAN).
+
+Registra as arquiteturas 'denso' e 'residual' e reexecuta os treinos das Fases 0 e 2 com a
+arquitetura escolhida, gravando os CSVs de métricas usados nas figuras.
+"""
 import os
 import shutil
 import sys
@@ -11,6 +16,7 @@ import fase2_wgan_gp as fase2
 
 
 class BlocoResidual(nn.Module):
+    """Bloco residual: duas convoluções 3x3 com BatchNorm e atalho identidade."""
 
     def __init__(self, canais):
         super().__init__()
@@ -27,6 +33,7 @@ class BlocoResidual(nn.Module):
 
 
 class CodificadorResidual(nn.Module):
+    """Codificador da Fase 2.5: extração de características, injeção da mensagem e blocos residuais."""
   
 
     def __init__(self, canais, profundidade_dados, largura=32, blocos=3):
@@ -45,6 +52,7 @@ class CodificadorResidual(nn.Module):
 
 
 class DecodificadorResidual(nn.Module):
+    """Decodificador da Fase 2.5: blocos residuais e uma convolução para os logits dos bits."""
 
     def __init__(self, canais, profundidade_dados, largura=32, blocos=3):
         super().__init__()
@@ -72,6 +80,7 @@ BLOCOS_RESIDUAIS = 3
 
 
 def usar(arquitetura):
+    """Troca o codificador e o decodificador usados pelas Fases 0 e 2 ('denso' ou 'residual')."""
 
     global _ATUAL
     if arquitetura in _EXTRAS:
@@ -106,6 +115,7 @@ def usar(arquitetura):
 
 
 def contar_parametros(canais=1, profundidade=1, largura=64):
+    """Número de parâmetros do gerador denso e do residual, para a mesma largura."""
  
     resultado = {}
     for nome, (cod, dec) in {
@@ -208,10 +218,12 @@ def _rodar(modulo, cfg_extra, pasta_saida, espelho, rotulo):
 
 
 def treinar_fase0(pasta_saida, espelho=None, **cfg_extra):
+    """Treina a Fase 0 com a arquitetura ativa e grava os CSVs em pasta_saida."""
     return _rodar(base, cfg_extra, pasta_saida, espelho, "Fase 0")
 
 
 def treinar_fase2(pasta_saida, espelho=None, **cfg_extra):
+    """Treina a Fase 2 com a arquitetura ativa e grava os CSVs em pasta_saida."""
     return _rodar(fase2, cfg_extra, pasta_saida, espelho, "Fase 2")
 
 
@@ -228,6 +240,7 @@ def _ler_csv(caminho):
 
 
 def comparar(csv_denso, csv_residual, alvo_psnr=ALVO_PSNR_FASE2, rotulo="Fase 2"):
+    """Compara as curvas de validação de duas execuções (denso x residual) contra um alvo de PSNR."""
  
     d, r = _ler_csv(csv_denso), _ler_csv(csv_residual)
     if not r:

@@ -1,3 +1,8 @@
+"""Fase 3: SRNet (Boroumand et al. 2019) como adversário no laço da ocultação profunda.
+
+Resultado negativo do artigo (Seção 5.1): nenhum peso adversarial preserva a mensagem e afasta
+a AUC da SRNet de 1,0.
+"""
 import os
 import csv
 import time
@@ -104,6 +109,7 @@ class _Tipo4(nn.Module):
 
 
 class SRNet(nn.Module):
+    """SRNet (Boroumand et al. 2019): camadas iniciais sem redução de resolução, seguidas de blocos com pooling."""
     def __init__(self, canais, compacta=False):
         super().__init__()
         e = 0.5 if compacta else 1.0
@@ -132,6 +138,7 @@ auc_binaria = fase2.auc_binaria
 
 @torch.no_grad()
 def avaliar_srnet(codificador, srnet, loader, cfg):
+    """AUC da SRNet entre coberturas e estegos do codificador no conjunto de validação."""
 
     dispositivo = cfg["dispositivo"]
     codificador.eval(); srnet.eval()
@@ -226,6 +233,7 @@ def _espelhar(cfg, origem, log=print):
 
 
 def treinar():
+    """Treina o gerador da Fase 2.5 com a SRNet no laço (configuração global CONFIG)."""
     cfg = CONFIG
     torch.manual_seed(cfg["semente"]); random.seed(cfg["semente"])
     os.makedirs(cfg["pasta_saida"], exist_ok=True)

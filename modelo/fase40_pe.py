@@ -1,3 +1,10 @@
+"""Fase 4.0: régua externa. Treina esteganalisadores do zero e mede P_E contra o HILL.
+
+Para cada método, carga, detector (SRNet ou EfficientNet-B0, com currículo de carga) e semente:
+gera os estegos, treina o detector, guarda a pontuação de cada imagem de teste (notas/*.npy) e
+o P_E em resultados_fase40.csv. resumo() refaz ΔP_E e o IC 95% por bootstrap pareado a partir
+dessas notas (é o que reproducao/resumir.py chama).
+"""
 import csv
 import math
 import os
@@ -59,6 +66,7 @@ def quarteto(scores, rotulos):
 
 @torch.no_grad()
 def metricas_imagem(capas, estego, lote=100):
+    """PSNR, SSIM, MSE, taxa de alteração e RMS entre coberturas e estegos."""
     x, y = capas.float(), estego.float()
     d = y - x
     ss = sum(base.ssim(y[i:i + lote] / 255.0, x[i:i + lote] / 255.0, x.shape[1]) * len(x[i:i + lote])
@@ -71,6 +79,7 @@ def metricas_imagem(capas, estego, lote=100):
 
 
 def dividir(cfg):
+    """Divisão treino/validação/teste da Fase 4.0 (a mesma da Fase 3.0, pela semente 42)."""
     c = dict(f30.CONFIG_SPLIT, pasta_dados=cfg["pasta_dados"], semente_split=cfg["semente_split"],
              fracao_val=cfg["fracao_val"], n_val_detector=cfg["n_val_detector"],
              max_imagens=cfg["max_imagens"])
@@ -79,6 +88,7 @@ def dividir(cfg):
 
 @torch.no_grad()
 def carregar_capas(caminhos, cfg, log=print):
+    """Carrega as coberturas como uint8 (com cache em pasta_saida/corpus)."""
     cache = os.path.join(cfg["pasta_saida"], "corpus",
                          f"capas_{cfg['canais']}x{cfg['tamanho_img']}_{len(caminhos)}.pt")
     if os.path.exists(cache):
@@ -109,6 +119,7 @@ def _lsbm(capas, bpp, semente=7):
 
 @torch.no_grad()
 def gerar_estego(metodo, capas, idx_te, bpp, cfg, log=print):
+    """Gera (e guarda em cache) as estegos de um método em todas as coberturas, e mede o teste."""
     cache = os.path.join(cfg["pasta_saida"], "corpus",
                          f"estego_{metodo['nome']}_{bpp:g}_{cfg['canais']}x{cfg['tamanho_img']}_{len(capas)}.pt")
     if os.path.exists(cache):
@@ -165,6 +176,7 @@ class _EffNet(nn.Module):
 
 
 def construir_detector(nome, canais=1):
+    """SRNet ou EfficientNet-B0 (pré-treinada no ImageNet, primeira convolução sem passo)."""
     if nome in ("srnet", "srnet_cur"):
         return f3.SRNet(canais, compacta=False)
     if nome in ("effnet", "effnet_cur"):
@@ -200,6 +212,9 @@ def _pontuar(rede, capas, estego, idx, cfg):
 
 def treinar_detector(nome, capas, estego, idx_tr, idx_va, idx_te, cfg, semente, log=print,
                      inicial=None, epocas=None, rotulo=None):
+    """Treina um detector do zero em pares cobertura/stego e mede P_E e AUC no teste.
+
+    A época é escolhida pelo P_E de validação; devolve também a pontuação de cada imagem de teste."""
     _semear(semente)
     dev, amp = cfg["dispositivo"], cfg["usar_amp"] and cfg["dispositivo"] == "cuda"
     epocas = epocas or cfg["epocas"]
@@ -267,6 +282,7 @@ def _no_espelho_ou_local(rel, cfg):
 
 
 def preparar_curriculo(nome, capas, idx_tr, idx_va, cfg, semente, log=print):
+    """Pré-treina o detector com ±1 uniforme em cargas decrescentes (1,0 -> 0,4 -> 0,2 bpp)."""
     cargas = cfg["curriculo"][nome]
     rel = os.path.join("curriculo", f"{nome}_{'-'.join(f'{c:g}' for c in cargas)}_"
                        f"{cfg['epocas_curriculo']}ep_s{semente}_{len(capas)}.pt")
@@ -313,6 +329,7 @@ def nome_notas(metodo, bpp, det, semente):
 
 def rodar(metodos, cargas=(0.4, 0.2), detectores=("srnet_cur", "effnet"), sementes=(1234, 1235),
           cfg=None):
+    """Executa todas as combinações sementes x cargas x detectores x métodos (retomável pela tabela)."""
     cfg = dict(CONFIG, **(cfg or {}))
     os.makedirs(cfg["pasta_saida"], exist_ok=True)
     caminho_log = os.path.join(cfg["pasta_saida"], "fase40.log")
@@ -425,6 +442,7 @@ def _bootstrap_delta(notas_a, notas_h, n_teste, reamostras, rng, grupos=None):
 
 
 def grupos_por_cena(cfg):
+    """Nome da cena de cada imagem de teste (DIV2K), para o bootstrap por cena; None no BOSSBase."""
     cfg = dict(CONFIG, **(cfg or {}))
     sep = f30.CONFIG_SPLIT.get("separador_cena")
     caminhos, _, _, idx_te = dividir(cfg)
@@ -448,6 +466,9 @@ def _ic_pareado(espelho, met_a, met_b, bpp, det, sementes, reamostras, rng, grup
 
 
 def resumo(espelho, reamostras=1000, semente=0, cenas=None, comparar=(("hibrido", "so_bce"),)):
+    """P_E médio por célula, ΔP_E contra o HILL e IC 95% por bootstrap pareado (por imagem ou por cena).
+
+    comparar acrescenta diferenças pareadas diretas entre dois métodos, como ('hibrido', 'so_bce')."""
     linhas = _ler_tabela(os.path.join(espelho, "resultados_fase40.csv"))
     if not linhas:
         print("tabela vazia"); return []

@@ -1,3 +1,8 @@
+"""Fase 4.5: inserção e extração reais com STC ternário (pySTC compilado por reproducao/compilar_stc.py).
+
+Cada imagem recebe uma mensagem própria; os pixels são embaralhados por uma chave, a mensagem é
+embutida com os custos do método e extraída de volta para conferência bit a bit.
+"""
 import ctypes
 import os
 import shutil
@@ -30,6 +35,7 @@ def senha_de(semente, i):
 
 @torch.no_grad()
 def custos(metodo, x255, ger):
+    """Custos de +1 e -1 do método (HILL ou gerador), limitados a TETO_CUSTO."""
     x = x255.double()
     if metodo["base"] == "hill":
         rp, rm = f30.custo_hill(x)
@@ -72,6 +78,7 @@ def _ptr(a, tipo):
 
 
 def esconder(capa, rp, rm, bits, chave):
+    """Embute os bits com o STC numa permutação dos pixels definida pela chave."""
     lib = _lib()
     a = capa.reshape(-1).astype(np.int32)
     n = a.size
@@ -93,6 +100,7 @@ def esconder(capa, rp, rm, bits, chave):
 
 
 def extrair(st, chave, nb, nbits):
+    """Extrai os bits da stego com a mesma chave e as contagens de bits por camada."""
     lib = _lib()
     a = st.reshape(-1).astype(np.int32)
     n = a.size
@@ -139,6 +147,10 @@ def _tarefas(metodo, capas, indices, bpp, cfg, ger, sim, lote):
 
 
 def embutir_stc(metodo, capas, indices, bpp, cfg, processos=None, log=print):
+    """Embute uma mensagem aleatória por imagem com o STC, em paralelo, e confere a extração.
+
+    Devolve as estegos, as estatísticas (recuperação, taxa, distorção relativa ao simulador) e as
+    imagens em que nenhuma das TENTATIVAS de chave comportou a mensagem."""
     cfg = dict(f40.CONFIG, **cfg)
     ger = f30.carregar_gerador(metodo["ckpt"], cfg["dispositivo"]) if metodo["base"] == "custo" else None
     processos = processos or max(1, (os.cpu_count() or 2) - 1)
@@ -200,6 +212,7 @@ def caminho_cache(nome, bpp, cfg, n):
 
 
 def gerar_corpus_stc(metodo, capas, idx_te, bpp, cfg, processos=None, log=print):
+    """Corpus de estegos com STC para a Fase 4.0 (com cache); falhas acima de 1% interrompem."""
     cfg = dict(f40.CONFIG, **cfg)
     local = caminho_cache(metodo["nome"], bpp, cfg, len(capas))
     rel = os.path.relpath(local, cfg["pasta_saida"])
@@ -234,6 +247,7 @@ def gerar_corpus_stc(metodo, capas, idx_te, bpp, cfg, processos=None, log=print)
 
 
 def sanidade(metodos, capas, bpp, cfg, n=32, processos=None, log=print):
+    """Teste rápido do STC em n imagens: recuperação, taxa e distorção contra o simulador."""
     rng = np.random.default_rng(0)
     idx = sorted(rng.choice(len(capas), n, replace=False).tolist())
     saida = {}

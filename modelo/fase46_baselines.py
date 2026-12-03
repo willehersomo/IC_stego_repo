@@ -1,3 +1,8 @@
+"""Fase 4.6: métodos de referência medidos na mesma régua da Fase 4.0.
+
+S-UNIWARD (custo com wavelets Daubechies 8, embutimento simulado), substituição do LSB e os
+geradores de ocultação profunda (denso e residual) a 0,0625 bpp.
+"""
 import torch
 import torch.nn.functional as F
 
@@ -28,6 +33,7 @@ def _conv_same_matlab(x, k):
 
 
 def custo_suniward(x255):
+    """Custos do S-UNIWARD (Holub et al. 2014) com os filtros Daubechies 8 (sigma = 1)."""
     forma = x255.shape
     x = x255.reshape(-1, 1, *forma[-2:]).double()
     xp = f30._pad_simetrico(x, PAD_SUNIWARD)
@@ -45,11 +51,13 @@ def custo_suniward(x255):
 
 
 def estego_suniward(x255, bpp, rng):
+    """Stego do S-UNIWARD pelo simulador de embutimento ótimo."""
     rp, rm = custo_suniward(x255)
     return (x255 + f30.simular_embutimento(x255, rp, rm, bpp * x255[0].numel(), rng)).clamp(0, 255)
 
 
 def estego_lsbr(x255, bpp, rng):
+    """Substituição do LSB em posições aleatórias (carga bpp)."""
     n, amostras = x255.shape[0], x255[0].numel()
     usados = int(round(min(bpp, 1.0) * amostras))
     x = x255.reshape(n, -1).round().to(torch.int64).cpu()
@@ -90,6 +98,7 @@ def _carregar_profundo(metodo, canais, dev):
 
 @torch.no_grad()
 def estego_profundo(metodo, x255, bpp, rng, estat):
+    """Stego dos geradores de ocultação profunda (denso ou residual), com acurácia de bits."""
     dev = x255.device
     canais, tam = x255.shape[1], x255.shape[-1]
     cod, dec, prof, _ = _carregar_profundo(metodo, canais, dev)
@@ -105,6 +114,7 @@ def estego_profundo(metodo, x255, bpp, rng, estat):
 
 
 def estego(metodo, x255, bpp, rng, estat):
+    """Despacha para o método de referência indicado em metodo['tipo']."""
     t = metodo["tipo"]
     if t == "suniward":
         return estego_suniward(x255, bpp, rng)

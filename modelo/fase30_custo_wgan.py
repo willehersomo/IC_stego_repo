@@ -1,3 +1,10 @@
+"""Fase 3.0: custo de distorção aprendido a partir do HILL (o gerador 'híbrido' do artigo).
+
+Contém: o custo HILL e o simulador do embutimento ótimo (busca de lambda pela entropia ternária),
+o gerador que corrige o mapa de probabilidades do HILL, os adversários (SRNet com entropia
+cruzada e crítico WGAN-GP), a divisão treino/validação (por cena no DIV2K), a medida P_E/AUC
+e o laço de treino. Os demais módulos de avaliação (fase40, fase45, fase46) importam daqui.
+"""
 import contextlib
 import copy
 import json
@@ -32,6 +39,7 @@ CONFIG_SPLIT = {
 }
 
 def pe_auc(scores, rotulos):
+    """P_E = min (P_FA + P_MD)/2 sobre os limiares, e a AUC, a partir das pontuações do detector."""
 
     s = np.asarray(scores, dtype=np.float64)
     y = np.asarray(rotulos, dtype=np.int64)
@@ -49,6 +57,9 @@ def pe_auc(scores, rotulos):
 
 
 def dividir(cfg):
+    """Divide as imagens em treino do detector, validação do detector e teste (= validação do gerador).
+
+    Se todos os nomes têm o separador de cena ('__', recortes do DIV2K), a divisão é por fotografia."""
     caminhos = []
     for ext in base.EXTENSOES_IMG:
         caminhos += glob.glob(os.path.join(cfg["pasta_dados"], "**", "*" + ext), recursive=True)
@@ -95,6 +106,7 @@ def _pad_simetrico(x, p):
 
 
 def custo_hill(x, dtype=torch.float64):
+    """Custos do HILL (Li et al. 2014) para +1 e -1; pixels em 0 ou 255 recebem custo 'molhado'."""
     forma = x.shape
     x = x.reshape(-1, 1, *forma[-2:]).to(dtype)
     kb = torch.tensor([[-1., 2., -1.], [2., -4., 2.], [-1., 2., -1.]], dtype=x.dtype,
@@ -121,6 +133,9 @@ def _entropia_bits(pp, pm):
 
 
 def achar_lambda(rp, rm, bits, iteracoes=60):
+    """Busca binária do lambda que faz a entropia ternária das alterações igualar a carga em bits.
+
+    Devolve as probabilidades de +1 e -1 de cada pixel (embutimento ótimo simulado)."""
     n = rp.shape[0]
     forma = (n,) + (1,) * (rp.dim() - 1)
     lo = torch.full(forma, -40.0, dtype=rp.dtype, device=rp.device)
@@ -134,6 +149,7 @@ def achar_lambda(rp, rm, bits, iteracoes=60):
 
 
 def simular_embutimento(x, rp, rm, bits, gerador_rng, iteracoes=60):
+    """Sorteia as alterações +1/-1 com as probabilidades ótimas para os custos e a carga dados."""
 
     pp, pm = achar_lambda(rp, rm, bits, iteracoes)
     u = torch.rand(x.shape, generator=gerador_rng, dtype=torch.float64).to(x.device)
@@ -160,6 +176,7 @@ def nome_pasta(passo):
 
 
 def recortar(origem, destino, canais, tamanho, por_imagem, semente=42, log=print):
+    """Gera recortes nomeados <cena>__<k>.png, com semente fixa, para a divisão por cena."""
     fotos = sorted(glob.glob(os.path.join(origem, "*.png")) + glob.glob(os.path.join(origem, "*.jpg")))
     if not fotos:
         raise FileNotFoundError(f"nenhuma foto em {origem}")
@@ -199,6 +216,7 @@ def recortar(origem, destino, canais, tamanho, por_imagem, semente=42, log=print
 
 
 def preparar(passo, pasta_fontes, pasta_destino, log=print):
+    """Recorta as fotografias do DIV2K (ou COCO) no tamanho e número de recortes do passo ('7b', '7c')."""
     p = PASSOS[passo]
     origem = os.path.join(pasta_fontes, "DIV2K_train_HR" if p["fonte"] == "div2k" else "val2017")
     destino = os.path.join(pasta_destino, nome_pasta(passo))
@@ -210,12 +228,14 @@ P_MIN = 1e-6
 
 
 def entropia_ternaria(p):
+    """Entropia (bits) de alterações ternárias com probabilidade p de +1 e p de -1, somada por imagem."""
     p = p.clamp(P_MIN, 0.5 - P_MIN)
     h = -p * torch.log2(p / 2) - (1 - p) * torch.log2(1 - p)
     return h.flatten(1).sum(1)
 
 
 def p_uniforme(bpp):
+    """Probabilidade p que, igual em todos os pixels, dá a carga bpp (usada pelo ±1 uniforme)."""
     lo, hi = P_MIN, 0.5 - P_MIN
     for _ in range(60):
         meio = (lo + hi) / 2
@@ -231,6 +251,7 @@ P_HILL_DTYPE = torch.float32
 
 @contextlib.contextmanager
 def p_hill_em(dtype):
+    """Contexto que define a precisão (float32/float64) do mapa do HILL usado como ponto de partida."""
     global P_HILL_DTYPE
     antigo, P_HILL_DTYPE = P_HILL_DTYPE, dtype
     try:
@@ -241,6 +262,7 @@ def p_hill_em(dtype):
 
 @torch.no_grad()
 def p_hill(x255, bpp):
+    """Mapa de probabilidade de alteração do HILL na carga bpp (p = p(+1) + p(-1))."""
     rp, rm = custo_hill(x255, P_HILL_DTYPE)
     pp, pm = achar_lambda(rp, rm, bpp * x255[0].numel())
     return (pp + pm).float().clamp(P_MIN, 0.5 - P_MIN)
@@ -256,6 +278,7 @@ def diferenca_p_hill(x255, bpp):
 
 
 def double_tanh(p, n, lam):
+    """Embutimento diferenciável do UT-GAN: aproxima a alteração +1/0/-1 a partir de p e ruído n."""
     return -0.5 * torch.tanh(lam * (p - 2 * n)) + 0.5 * torch.tanh(lam * (p - 2 * (1 - n)))
 
 
@@ -264,11 +287,16 @@ def molhar(p, x255):
 
 
 def custo(p):
+    """Converte probabilidade de alteração em custo: rho = ln(2/p - 2)."""
     p = p.double().clamp(P_MIN, 0.5 - P_MIN)
     return torch.log(2.0 / p - 2.0).clamp_max(CUSTO_MOLHADO)
 
 
 class GeradorCusto(nn.Module):
+    """Gerador do custo aprendido: blocos residuais que produzem uma correção z do logit do mapa.
+
+    Com base_p='hill' (o híbrido), p = sigmoid(logit(2 p_HILL) + z) / 2; a última camada começa
+    quase nula, de modo que o treino parte exatamente do HILL."""
 
     def __init__(self, canais=1, largura=64, blocos=6, p_inicial=0.05, base_p="uniforme", bpp=0.4):
         super().__init__()
@@ -398,6 +426,7 @@ class _SRNet255(nn.Module):
 
 
 def construir_discriminador(cfg):
+    """SRNet (entropia cruzada) ou crítico WGAN-GP com a normalização compatível com a penalidade."""
     canais = cfg.get("canais", 1)
     norma = norma_efetiva(cfg)
     if cfg.get("adversario") == "wgan_gp" and norma == "batch":
@@ -409,6 +438,7 @@ def construir_discriminador(cfg):
 
 
 def estego_hill(x255, bpp, rng):
+    """Stego do HILL pelo simulador de embutimento ótimo."""
     rp, rm = custo_hill(x255)
     return (x255 + simular_embutimento(x255, rp, rm, bpp * x255[0].numel(), rng)).clamp(0, 255)
 
@@ -480,6 +510,7 @@ def pretreinar_critico_bce(cfg, saida, epocas=15, lr=1e-4, log=print):
 
 
 def estego_unif(x255, bpp, rng):
+    """Stego do ±1 uniforme (mesma probabilidade em todos os pixels) pelo simulador."""
     um = torch.ones(x255.shape, dtype=torch.float64, device=x255.device)
     rp = torch.where(x255 >= 255, CUSTO_MOLHADO, um)
     rm = torch.where(x255 <= 0, CUSTO_MOLHADO, um)
@@ -582,11 +613,13 @@ def testar_estabilidade(cfg, critico, congelar=(), epocas=6, log=print):
 
 @torch.no_grad()
 def mapa_p(gerador, x255):
+    """Mapa de probabilidade do gerador para imagens em 0..255, com os pixels saturados 'molhados'."""
     return molhar(gerador(x255.float() / 255.0), x255.float())
 
 
 @torch.no_grad()
 def embutir(gerador, x255, bpp, gerador_rng):
+    """Stego do gerador: custo do mapa aprendido + simulador de embutimento ótimo (uint8)."""
     x255 = x255.to(next(gerador.parameters()).device)
     rho = custo(mapa_p(gerador, x255))
     rho = torch.where((x255 <= 0) | (x255 >= 255), torch.full_like(rho, CUSTO_MOLHADO), rho)
@@ -595,6 +628,7 @@ def embutir(gerador, x255, bpp, gerador_rng):
 
 
 def carregar_gerador(caminho, dispositivo):
+    """Reconstrói o GeradorCusto de um checkpoint (cfg + pesos) e o deixa em modo de avaliação."""
     ck = torch.load(caminho, map_location="cpu", weights_only=False)
     c = ck["cfg"]
     g = GeradorCusto(c.get("canais", 1), c["largura"], c["blocos"], p_uniforme(c["bpp"]),
@@ -792,6 +826,7 @@ def montar_loaders(cfg):
 
 
 def treinar(cfg=None):
+    """Treina um braço da Fase 3.0 (híbrido, só BCE ou custo do zero) com a configuração dada."""
     cfg = dict(CONFIG, **(cfg or {}))
     with p_hill_em(torch.float64 if cfg.get("p_hill_float64") else P_HILL_DTYPE):
         return _treinar(cfg)
