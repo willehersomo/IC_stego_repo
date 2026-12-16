@@ -1,7 +1,7 @@
 # CHILL-GAN: Um Modelo para Esteganografia em Imagens Digitais utilizando WGAN e Custo de Distorção
 
 Artefato do artigo homônimo (Breno W. B. Correia e Kleber M. Trevisani, IFSP – Câmpus Presidente
-Epitácio), submetido ao SBSeg.
+Epitácio)
 
 **Resumo do artigo.** Este trabalho descreve o desenvolvimento de um modelo de esteganografia em
 imagens digitais baseado em Redes Adversárias Generativas (GAN), construído de forma incremental, com
