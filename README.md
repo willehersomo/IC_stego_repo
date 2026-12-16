@@ -11,7 +11,7 @@ essa abordagem não conseguiu escapar da detecção, o modelo foi reformulado pa
 imagem: um gerador corrige o mapa de custos do método clássico HILL, e a mensagem é inserida por
 códigos STC. A segurança é avaliada com esteganalisadores treinados do zero e comparada com métodos de
 referência da literatura. O custo aprendido mostrou-se mais seguro que o HILL e que o S-UNIWARD em
-imagens em tons de cinza, com ganho menor em imagens coloridas.
+imagens em tons de cinza, com ganho menor sobre o HILL em imagens coloridas.
 
 **O que o artefato permite.** (i) embutir e extrair mensagens com o custo aprendido (gerador
 CHILL-GAN, chamado de "híbrido" no código e nas tabelas) e com o HILL, por simulador e por STC real; (ii) refazer, em CPU e a partir dos resultados
