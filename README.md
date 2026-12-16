@@ -3,15 +3,7 @@
 Artefato do artigo homônimo (Breno W. B. Correia e Kleber M. Trevisani, IFSP – Câmpus Presidente
 Epitácio)
 
-**Resumo do artigo.** Este trabalho descreve o desenvolvimento de um modelo de esteganografia em
-imagens digitais baseado em Redes Adversárias Generativas (GAN), construído de forma incremental, com
-um componente novo por fase. Na primeira etapa, um codificador residual oculta a mensagem na imagem e
-um decodificador a recupera, com um crítico WGAN-GP e um esteganalisador SRNet como adversários. Como
-essa abordagem não conseguiu escapar da detecção, o modelo foi reformulado para aprender onde alterar a
-imagem: um gerador corrige o mapa de custos do método clássico HILL, e a mensagem é inserida por
-códigos STC. A segurança é avaliada com esteganalisadores treinados do zero e comparada com métodos de
-referência da literatura. O custo aprendido mostrou-se mais seguro que o HILL e que o S-UNIWARD em
-imagens em tons de cinza, com ganho menor sobre o HILL em imagens coloridas.
+**Resumo do artigo.** Este trabalho descreve o desenvolvimento de um modelo de esteganografia em imagens digitais, a técnica de esconder uma mensagem em uma imagem sem que se perceba sua existência, baseado em Redes Adversárias Generativas (GAN), construído de forma incremental, com um componente novo por fase. Na primeira etapa, um codificador residual oculta a mensagem na imagem e um decodificador a recupera, com um crítico WGAN-GP e um esteganalisador SRNet como adversários. Como essa abordagem não conseguiu escapar da detecção, o modelo foi reformulado para aprender onde alterar a imagem: um gerador corrige o mapa de custos do método clássico HILL, e a mensagem é inserida por códigos STC. A segurança é avaliada com esteganalisadores treinados do zero e comparada com métodos de referência da literatura. O custo aprendido mostrou-se mais seguro que o HILL e que o S-UNIWARD em imagens em tons de cinza, com ganho menor sobre o HILL em imagens coloridas.
 
 **O que o artefato permite.** (i) embutir e extrair mensagens com o custo aprendido (gerador
 CHILL-GAN, chamado de "híbrido" no código e nas tabelas) e com o HILL, por simulador e por STC real; (ii) refazer, em CPU e a partir dos resultados
