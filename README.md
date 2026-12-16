@@ -1,24 +1,20 @@
-# Um Modelo para Esteganografia em Imagens Digitais utilizando WGAN: da Ocultação Profunda ao Custo de Distorção Aprendido
+# CHILL-GAN: Um Modelo para Esteganografia em Imagens Digitais utilizando WGAN e Custo de Distorção
 
 Artefato do artigo homônimo (Breno W. B. Correia e Kleber M. Trevisani, IFSP – Câmpus Presidente
 Epitácio), submetido ao SBSeg.
 
-**Resumo do artigo.** Este trabalho constrói um modelo de esteganografia em imagens baseado em Redes
-Adversárias Generativas de forma incremental, um componente por fase, com critérios de saída fixados
-antes do treinamento, e o avalia com esteganalisadores treinados do zero. A ocultação profunda atinge
-alta qualidade (um codificador–decodificador residual com crítico WGAN-GP recupera 99,98% dos bits com
-PSNR de 38,27 dB no BOSSBase a 0,0625 bpp), mas nenhuma configuração preserva a mensagem enquanto
-engana uma SRNet no laço, e detectores independentes separam essas estegos sem erro. O modelo foi então
-reformulado para aprender um custo de distorção: um gerador corrige o mapa de custos do HILL e códigos
-STC realizam a inserção. No BOSSBase, o custo aprendido eleva a probabilidade de erro P_E de SRNets e
-EfficientNets treinadas do zero em 0,06 a 0,09 em relação ao HILL, com intervalos de confiança acima de
-zero em todas as condições testadas, inclusive com detectores treinados por mais tempo, imagens de
-256×256 e inserção real por STC. Ele também supera o S-UNIWARD em 0,07 a 0,11, enquanto um custo
-aprendido do zero fica abaixo do HILL. Em imagens coloridas do DIV2K, o ganho é pequeno (0,01 a 0,02),
-e a qualidade visual não prevê a segurança.
+**Resumo do artigo.** Este trabalho descreve o desenvolvimento de um modelo de esteganografia em
+imagens digitais baseado em Redes Adversárias Generativas (GAN), construído de forma incremental, com
+um componente novo por fase. Na primeira etapa, um codificador residual oculta a mensagem na imagem e
+um decodificador a recupera, com um crítico WGAN-GP e um esteganalisador SRNet como adversários. Como
+essa abordagem não conseguiu escapar da detecção, o modelo foi reformulado para aprender onde alterar a
+imagem: um gerador corrige o mapa de custos do método clássico HILL, e a mensagem é inserida por
+códigos STC. A segurança é avaliada com esteganalisadores treinados do zero e comparada com métodos de
+referência da literatura. O custo aprendido mostrou-se mais seguro que o HILL e que o S-UNIWARD em
+imagens em tons de cinza, com ganho menor em imagens coloridas.
 
 **O que o artefato permite.** (i) embutir e extrair mensagens com o custo aprendido (gerador
-"híbrido") e com o HILL, por simulador e por STC real; (ii) refazer, em CPU e a partir dos resultados
+CHILL-GAN, chamado de "híbrido" no código e nas tabelas) e com o HILL, por simulador e por STC real; (ii) refazer, em CPU e a partir dos resultados
 salvos, todas as tabelas de P_E e as figuras do artigo; (iii) retreinar os esteganalisadores (GPU) e
 medir de novo a vantagem do híbrido sobre o HILL; (iv) retreinar o gerador e todas as fases (Colab).
 
@@ -159,7 +155,7 @@ Saída esperada (os números podem variar na última casa):
 TESTE MÍNIMO: PASSOU
 ```
 
-Exemplos (cobertura | estego | alterações em vermelho +1 e azul −1) ficam em
+Exemplos (cobertura | stego | alterações em vermelho +1 e azul −1) ficam em
 `reproducao/saida/teste_minimo/`. Sem os pesos, `--sem-hibrido` testa só o HILL.
 
 # Experimentos
@@ -214,7 +210,7 @@ porque o sorteio do bootstrap depende da ordem em que as células são processad
 
 ## Reivindicações #2 – retreinar os esteganalisadores e medir o ΔP_E de novo (GPU)
 
-Gera as estegos do HILL e do híbrido (pesos do Zenodo) a 0,4 bpp em todo o BOSSBase, treina do zero
+Gera as stegos do HILL e do híbrido (pesos do Zenodo) a 0,4 bpp em todo o BOSSBase, treina do zero
 uma SRNet com currículo de carga para cada método (8.500 pares de treino, 1.000 de validação, 20
 épocas) e mede o P_E nas 500 imagens de teste, que o gerador não viu no treino.
 
@@ -227,7 +223,7 @@ python reproducao/rodar_pe.py --bossbase CAMINHO/BOSSbase_1.01 --rapido        #
 - **Parâmetros:** `--sementes`, `--cargas` (0.4 e/ou 0.2), `--detectores` (`srnet_cur`, `effnet`),
   `--epocas` (20 ou 60), `--saida`. A execução é retomável: as combinações já medidas são puladas.
 - **Tempo e recursos:** por semente e carga, ~15 min numa A100/L4 ou ~40 min numa T4; ~6 GB de memória
-  de GPU e ~3 GB de disco para o cache das estegos. Também roda no Google Colab.
+  de GPU e ~3 GB de disco para o cache das stegos. Também roda no Google Colab.
 - **Resultado esperado:** com a semente 1234, P_E do HILL ≈ 0,21 e do híbrido ≈ 0,29, ΔP_E entre
   +0,06 e +0,10 com IC 95% acima de zero. Com as três sementes, +0,089 [0,078; 0,100] (Tabela 5). O
   treino em GPU não é determinístico; o P_E de uma semente pode variar cerca de ±0,01.
