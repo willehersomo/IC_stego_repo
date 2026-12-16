@@ -37,8 +37,8 @@ modelo/                  código do modelo, um arquivo por fase (fonte única; o
 reproducao/              tudo o que o revisor executa
   compilar_stc.py        baixa (commit fixo) e compila o pySTC, com autoteste
   teste_minimo.py        teste mínimo: HILL e híbrido, simulador e STC real (CPU, ~20 s)
-  resumir.py             R1: refaz as Tabelas 5, 6 e 7 e os valores da Figura 8 a partir das notas salvas
-  figuras/               R1: gera as Figuras 1–3, 4–8 e 9–12 do artigo (gerar_figuras_artigo.py)
+  resumir.py             R1: refaz as Tabelas 5, 6 e 7 e os valores da Figura 7 a partir das notas salvas
+  figuras/               R1: gera as Figuras 1–3, 4–7 e 8–11 do artigo (gerar_figuras_artigo.py)
   rodar_pe.py            R2: treina esteganalisadores do zero e mede o ΔP_E do híbrido (GPU)
   resultados/phase40/    resultados brutos das Fases 4.0–4.6: P_E por semente e pontuação por imagem
   resultados/cenas/      nome da cena de cada imagem de teste do DIV2K (bootstrap por cena)
@@ -161,8 +161,8 @@ Exemplos (cobertura | stego | alterações em vermelho +1 e azul −1) ficam em
 
 | Reivindicação do artigo | Onde no artigo | Comando | Código |
 |---|---|---|---|
-| R1. No BOSSBase o híbrido eleva o P_E em 0,06 a 0,09 sobre o HILL, com IC acima de zero em todas as condições; no DIV2K, 0,01 a 0,02; a ordem dos métodos de referência | Tabelas 5, 6 e 7; Figuras 7 e 8 | `resumir.py` + `figuras/gerar_figuras_artigo.py` | `fase40_pe.resumo` |
-| R2. A vantagem se mantém com esteganalisadores retreinados do zero | Tabela 5, Figura 8 | `rodar_pe.py` | `fase40_pe.rodar`, `fase30_custo_wgan.embutir` |
+| R1. No BOSSBase o híbrido eleva o P_E em 0,06 a 0,09 sobre o HILL, com IC acima de zero em todas as condições; no DIV2K, 0,004 a 0,037; a ordem dos métodos de referência | Tabelas 5, 6 e 7; Figuras 6 e 7 | `resumir.py` + `figuras/gerar_figuras_artigo.py` | `fase40_pe.resumo` |
+| R2. A vantagem se mantém com esteganalisadores retreinados do zero | Tabela 5, Figura 7 | `rodar_pe.py` | `fase40_pe.rodar`, `fase30_custo_wgan.embutir` |
 | R3. O STC real recupera a mensagem em ≥ 99,6% das imagens | Seção 5.4, Tabela 6 | `teste_minimo.py --pasta` | `fase45_stc.embutir_stc` |
 | R4. Treino do gerador e das Fases 0 a 3 | Seções 5.1 e 5.2 | cadernos em `notebooks/` | `modelo/fase*.py` |
 
@@ -181,8 +181,8 @@ python reproducao/figuras/gerar_figuras_artigo.py     # ~15 s
 
 - **Arquivos de configuração:** nenhum. `--reamostras N` altera o número de reamostras do bootstrap.
 - **Saída:** `reproducao/saida/resumo_<rodada>.csv` e `.log`; figuras em `reproducao/figuras/saida/`
-  (`graf_floresta.pdf` = Figura 8, `graf_psnr_pe_cargas.pdf` = Figura 7, `mapas_custo_denso.pdf` =
-  Figura 9, `fig_cobertura_*.pdf` = Figuras 10 e 12, diagramas e curvas das Fases 0 a 3).
+  (`graf_floresta.pdf` = Figura 7, `graf_psnr_pe_cargas.pdf` = Figura 6, `mapas_custo_denso.pdf` =
+  Figura 8, `fig_cobertura_*.pdf` = Figuras 9 e 11, diagramas e curvas das Fases 0 a 3).
 - **Resultado esperado** (trecho; compare com as Tabelas 5–7 do artigo):
 
 ```
@@ -253,14 +253,14 @@ do Colab, baixa os dados e grava os resultados no Google Drive. A ordem e o que 
 
 | Caderno | Produz | Tempo aproximado (L4/A100) |
 |---|---|---|
-| `fase0_colab`, `fase2_colab`, `fase25_colab`, `fase3_colab` | Tabelas 3 e 4, Figuras 4–6 | 2–6 h cada |
+| `fase0_colab`, `fase2_colab`, `fase25_colab`, `fase3_colab` | Tabelas 3 e 4, Figura 4 | 2–6 h cada |
 | `fase30_hibrido_colab` | gerador híbrido (os pesos do Zenodo) | ~3 h por conjunto |
 | `fase40_pe_colab`, `fase31_pe_colab`, `fase31_40_div2k_colab` | `resultados/phase40/{boss,7b,…}` | 3–10 h cada |
 | `fase45_stc_colab`, `semente1236_stc_colab` | rodadas `boss_stc` e `7b_stc` | ~4 h |
 | `fase46_baselines_colab`, `fase46_effnet_colab`, `fase46_256s2_colab` | Tabela 7 | 4–8 h cada |
-| `mapas_custo_colab` | `reproducao/figuras/dados/*.npz` (Figuras 9–12) | ~10 min |
+| `mapas_custo_colab` | `reproducao/figuras/dados/*.npz` (Figuras 8–11) | ~10 min |
 
-As curvas das Fases 0 a 3 (Figuras 4–6) são desenhadas a partir dos CSVs em `runs/`, já incluídos.
+As curvas das Fases 0 a 3 (Figura 4) são desenhadas a partir dos CSVs em `runs/`, já incluídos.
 
 # LICENSE
 
