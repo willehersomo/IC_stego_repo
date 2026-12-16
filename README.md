@@ -44,7 +44,6 @@ reproducao/              tudo o que o revisor executa
   resultados/cenas/      nome da cena de cada imagem de teste do DIV2K (bootstrap por cena)
   pesos/                 recebe os pesos do gerador baixados do Zenodo (não versionados)
 notebooks/               cadernos do Google Colab usados nos treinos, um por fase
-ferramentas/             scripts que geram os cadernos a partir de modelo/
 runs/                    logs e CSVs de métricas dos treinos das Fases 0 a 3
 Dockerfile, requisitos.txt, LICENSE
 ```
